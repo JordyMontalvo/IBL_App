@@ -84,6 +84,7 @@ export default {
       if(val == 'business-register')     return 'Bono Registro Ejecutivo'
       if(val == 'business-vip-register') return 'Bono Registro Empresarial'
       if(val == 'collect')               return 'Retiro'
+      if(val == 'collect-cash' || val == 'Retiro en efectivo') return 'Retiro en efectivo'
       if(val == 'residual')              return 'Bono Residual'
       if(val == 'objetive')              return 'Bono Logro'
       if(val == 'points')                return 'Bono Compras'
