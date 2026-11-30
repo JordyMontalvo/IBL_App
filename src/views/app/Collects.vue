@@ -17,7 +17,7 @@
         <thead>
           <tr>
             <th>Fecha</th>
-            <th>Cuenta</th>
+            <th>Modalidad</th>
             <th>Monto</th>
             <th>Oficina</th>
             <th>Estado</th>
@@ -28,7 +28,7 @@
             <td>{{ collect.date | date }}</td>
             <td>
               <div v-if="!collect.cash">
-                En efectivo
+                Retiro en efectivo
               </div>
               <div v-else>
                 Banco: {{ collect.bank }} <br>
@@ -37,7 +37,7 @@
               </div>
             </td>
             <td>{{ collect.amount }}</td>
-            <td>{{ collect.office }}</td>
+            <td>{{ collect.office | office }}</td>
             <td>{{ collect.status | status }}</td>
           </tr>
         </tbody>
@@ -69,9 +69,15 @@ export default {
       return new Date(val).toLocaleDateString()
       // return new Date(val).toLocaleString()
     },
+    office(val) {
+      if (val == 'central') return 'Central'
+      if (val == 'secondary') return 'Ledezma'
+      return val || ''
+    },
     status(val) {
-      if (val == 'pending') return 'Pendiente'
+      if (val == 'pending') return 'Pendiente de aprobar'
       if (val == 'approved') return 'Entregado'
+      return val
     },
   },
   async created() {
