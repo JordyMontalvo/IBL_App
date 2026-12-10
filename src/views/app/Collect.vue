@@ -10,11 +10,6 @@
 
     <section v-if="!loading"> <br>
 
-      <label class="cole-label">
-        <input type="radio" :value=false v-model="cash">
-        <small>Retirar en efectivo</small>
-      </label> <br>
-
       <label class = "cole-label">
         <input type="radio" :value=true v-model="cash">
         <small>Retirar en cuenta bancaria</small>
@@ -131,6 +126,7 @@ export default {
   filters: {
     alert(msg) {
       if (msg == 'amount exceeds the balance') return 'Excede la cantidad disponible'
+      if (msg == 'cash withdrawal disabled') return 'El retiro en efectivo ya no está disponible'
     },
   },
   async created() {
