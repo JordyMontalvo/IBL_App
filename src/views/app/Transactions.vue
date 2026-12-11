@@ -102,6 +102,16 @@ export default {
       if(val == 'comision venta lote')      return 'Bono Lote'
       if(val == 'comision activacion membresia') return 'Bono Activación Membresía'
       if(val == 'comision activacion lote') return 'Bono Activación Lote'
+
+      if(val == 'sale membresía' || val == 'sale membresia') return 'Pago de membresía con saldo'
+      if(val == 'sale lote')              return 'Pago de lote con saldo'
+      if(val == 'reverso comision venta membresía' || val == 'reverso comision venta membresia') return 'Reverso Bono Membresía'
+      if(val == 'reverso comision venta lote') return 'Reverso Bono Lote'
+      if(val == 'reverso sale membresía' || val == 'reverso sale membresia') return 'Devolución de saldo (venta rechazada)'
+      if(val == 'reverso sale lote')      return 'Devolución de saldo (venta rechazada)'
+
+      // operación desconocida: mostrar el nombre original en vez de dejarlo en blanco
+      return val
     },
   },
 };
