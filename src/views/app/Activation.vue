@@ -191,7 +191,14 @@
                 <h4>Método de pago</h4>
               </div>
 
-              <button type="button" class="pay-option" :class="{ active: payChoice === 'balance' }" @click="setPay('balance')">
+              <button
+                type="button"
+                class="pay-option"
+                :class="{ active: check }"
+                :disabled="balancePool <= 0"
+                :style="balancePool <= 0 ? { opacity: 0.55, cursor: 'default' } : null"
+                @click="toggleBalance()"
+              >
                 <i class="fas fa-wallet method"></i>
                 <span class="grow">
                   <strong>Deseo usar mi saldo</strong>
@@ -210,8 +217,11 @@
                 <span class="dot"></span>
               </button>
 
-              <small v-if="payChoice === 'balance' && remaining > 0" class="pay-hint">
-                El saldo no cubre el total. Restan S/ {{ money(remaining) }}. Elige transferencia o efectivo.
+              <small v-if="check && remaining > 0 && !payChoice" class="pay-hint">
+                El saldo no cubre el total. Restan S/ {{ money(remaining) }}. Elige transferencia o efectivo para pagar el resto.
+              </small>
+              <small v-if="check && remaining === 0 && payChoice" class="pay-hint">
+                Tu saldo cubre el total: no necesitas transferencia ni efectivo.
               </small>
 
               <div v-if="payChoice === 'bank'" class="pay-extra">
@@ -301,7 +311,7 @@ export default {
       product: null,
       balance: null,
       _balance: null,
-      check: true,
+      check: false,
       voucher: null,
       voucher2: null,
       error: null,
@@ -315,7 +325,7 @@ export default {
       pending: false,
       tab: null,
       pay_method: null,
-      payChoice: "balance",
+      payChoice: null,
       bank: null,
       banks: [],
       date: null,
@@ -553,17 +563,19 @@ export default {
       this.success = false;
       this.error = null;
     },
-    setPay(choice) {
-      this.payChoice = choice;
+    // "Usar mi saldo" es independiente del medio de pago: se marca y desmarca al pulsar,
+    // y se puede combinar con transferencia o efectivo (pago mixto)
+    toggleBalance() {
       this.error = null;
-      if (choice === "balance") {
-        this.check = true;
-        this.pay_method = null;
-        return;
-      }
-      // transferencia/efectivo: si hay saldo se usa primero y se paga el resto (pago mixto)
-      this.check = this.balancePool > 0;
-      this.pay_method = choice === "bank" ? "bank" : "cash";
+      if (this.balancePool <= 0) return;
+      this.check = !this.check;
+    },
+    // transferencia / efectivo: se marca al pulsar y se desmarca al volver a pulsar.
+    // Elegirlos NO activa el saldo automáticamente.
+    setPay(choice) {
+      this.error = null;
+      this.payChoice = this.payChoice === choice ? null : choice;
+      this.pay_method = this.payChoice;
     },
     onlyDigits(field) {
       this.buyerData[field] = String(this.buyerData[field] || "").replace(/[^0-9]/g, "");
@@ -632,7 +644,9 @@ export default {
       this.file = null;
       this.file2 = null;
       this.office = null;
-      this.setPay("balance");
+      this.check = false;
+      this.payChoice = null;
+      this.pay_method = null;
       this.error = null;
       this.success = false;
       this.selectDefault();
@@ -650,6 +664,16 @@ export default {
         if (!this.buyerData.address) return (this.error = "Ingrese Dirección del cliente");
       }
 
+      // sin saldo disponible no hay nada que usar
+      if (check && this.balancePool <= 0) check = this.check = false;
+
+      // si el saldo cubre todo el total, el medio de pago y su comprobante sobran
+      if (check && this.remaining === 0) {
+        pay_method = null;
+        voucher = null;
+        voucher2 = null;
+      }
+
       if (pay_method == "bank") {
         if (!bank) return (this.error = "Nombre de banco");
         if (!date) return (this.error = "Fecha de voucher");
@@ -665,11 +689,9 @@ export default {
 
       if (!this.total) return (this.error = "Seleccione productos");
 
-      // recalcular el uso de saldo (el saldo puede haber cargado después de elegir el método)
-      if (this.payChoice !== "balance") check = this.check = this.balancePool > 0;
-
-      if (this.payChoice === "balance" && this.remaining > 0) {
-        this.error = "El saldo no cubre el total. Elige transferencia o efectivo.";
+      // el saldo solo se usa si la persona lo marcó; si no cubre el total, falta elegir cómo pagar el resto
+      if (check && !pay_method && this.remaining > 0) {
+        this.error = `El saldo no cubre el total. Restan S/ ${this.money(this.remaining)}: elige transferencia o efectivo.`;
         return;
       }
 
