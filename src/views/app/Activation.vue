@@ -171,7 +171,7 @@
 
             <div class="total-line" v-if="mode === 'activation'">
               <span>Total a pagar</span>
-              <span>S/ {{ money(price) }}</span>
+              <span>S/ {{ money(remaining) }}</span>
             </div>
 
             <div class="buyer-preview" v-if="mode === 'membership'">
@@ -195,32 +195,35 @@
                 type="button"
                 class="pay-option"
                 :class="{ active: check }"
-                :disabled="balancePool <= 0"
-                :style="balancePool <= 0 ? { opacity: 0.55, cursor: 'default' } : null"
+                role="checkbox"
+                :aria-checked="check ? 'true' : 'false'"
                 @click="toggleBalance()"
               >
                 <i class="fas fa-wallet method"></i>
                 <span class="grow">
                   <strong>Deseo usar mi saldo</strong>
                   <small>Saldo disponible: S/ {{ money(balance) }}</small>
+                  <small v-if="mode === 'activation' && unavailableBalance > 0">
+                    + saldo no disponible: S/ {{ money(unavailableBalance) }}
+                  </small>
                 </span>
-                <span class="dot"></span>
+                <span class="dot box"></span>
               </button>
-              <button type="button" class="pay-option" :class="{ active: payChoice === 'bank' }" @click="setPay('bank')">
+              <button type="button" class="pay-option" :class="{ active: payChoice === 'bank' }" :disabled="covered" :style="covered ? { opacity: 0.55, cursor: 'default' } : null" @click="setPay('bank')">
                 <i class="fas fa-university method"></i>
                 <span class="grow"><strong>Transferencia / Depósito bancario</strong></span>
                 <span class="dot"></span>
               </button>
-              <button type="button" class="pay-option" :class="{ active: payChoice === 'cash' }" @click="setPay('cash')">
+              <button type="button" class="pay-option" :class="{ active: payChoice === 'cash' }" :disabled="covered" :style="covered ? { opacity: 0.55, cursor: 'default' } : null" @click="setPay('cash')">
                 <i class="fas fa-money-bill-wave method"></i>
                 <span class="grow"><strong>Efectivo</strong></span>
                 <span class="dot"></span>
               </button>
 
               <small v-if="check && remaining > 0 && !payChoice" class="pay-hint">
-                El saldo no cubre el total. Restan S/ {{ money(remaining) }}. Elige transferencia o efectivo para pagar el resto.
+                El saldo no cubre el total. Restan S/ {{ money(remaining) }}. Elige transferencia / depósito o efectivo.
               </small>
-              <small v-if="check && remaining === 0 && payChoice" class="pay-hint">
+              <small v-if="covered" class="pay-hint">
                 Tu saldo cubre el total: no necesitas transferencia ni efectivo.
               </small>
 
@@ -259,7 +262,7 @@
                   <span>{{ mode === 'membership' ? 'Precio de venta' : 'Subtotal' }}</span>
                   <span>S/ {{ money(price) }}</span>
                 </div>
-                <div class="row">
+                <div class="row" v-if="check">
                   <span>Usar saldo</span>
                   <span>- S/ {{ money(appliedBalance) }}</span>
                 </div>
@@ -381,21 +384,26 @@ export default {
       if (!this.products) return 0;
       return this.products.reduce((sum, item) => sum + item.total, 0);
     },
+    unavailableBalance() {
+      return Math.max(Number(this._balance || 0), 0);
+    },
+    // en ventas de membresía solo se usa el saldo disponible; en activaciones, también el no disponible
     balancePool() {
-      return Math.max(Number(this.balance || 0), 0) + Math.max(Number(this._balance || 0), 0);
+      const available = Math.max(Number(this.balance || 0), 0);
+      return this.mode === "membership" ? available : available + this.unavailableBalance;
     },
     remaining() {
       const price = Number(this.price) || 0;
-      if (!this.check) return price;
-      const pool = this.balancePool;
-      const left = price - pool;
+      // se redondea a céntimos para que un saldo igual al precio no deje restos como 0.0000001
+      const left = Math.round((price - this.appliedBalance) * 100) / 100;
       return left > 0 ? left : 0;
     },
     appliedBalance() {
       if (!this.check) return 0;
-      const price = Number(this.price) || 0;
-      const pool = Number(this.balance || 0) + Number(this._balance || 0);
-      return Math.min(Math.max(pool, 0), price);
+      return Math.round(Math.min(this.balancePool, Number(this.price) || 0) * 100) / 100;
+    },
+    covered() {
+      return this.check && Number(this.price) > 0 && this.remaining === 0;
     },
   },
   watch: {
@@ -404,7 +412,13 @@ export default {
       this.success = false;
       this.showSuccessModal = false;
       this.buyerData = { dni: "", name: "", email: "", phone: "", address: "" };
+      this.clearPayment();
       if (this.products) this.selectDefault();
+    },
+    covered(value) {
+      if (!value) return;
+      this.payChoice = null;
+      this.pay_method = null;
     },
   },
   async created() {
@@ -567,8 +581,20 @@ export default {
     // y se puede combinar con transferencia o efectivo (pago mixto)
     toggleBalance() {
       this.error = null;
-      if (this.balancePool <= 0) return;
       this.check = !this.check;
+    },
+    clearPayment() {
+      this.check = false;
+      this.payChoice = null;
+      this.pay_method = null;
+      this.bank = null;
+      this.date = null;
+      this.voucher_number = null;
+      this.voucher_number2 = null;
+      this.voucher = null;
+      this.voucher2 = null;
+      this.file = null;
+      this.file2 = null;
     },
     // transferencia / efectivo: se marca al pulsar y se desmarca al volver a pulsar.
     // Elegirlos NO activa el saldo automáticamente.
@@ -635,18 +661,8 @@ export default {
         phone: "",
         address: "",
       };
-      this.bank = null;
-      this.date = null;
-      this.voucher_number = null;
-      this.voucher_number2 = null;
-      this.voucher = null;
-      this.voucher2 = null;
-      this.file = null;
-      this.file2 = null;
+      this.clearPayment();
       this.office = null;
-      this.check = false;
-      this.payChoice = null;
-      this.pay_method = null;
       this.error = null;
       this.success = false;
       this.selectDefault();
@@ -664,14 +680,14 @@ export default {
         if (!this.buyerData.address) return (this.error = "Ingrese Dirección del cliente");
       }
 
-      // sin saldo disponible no hay nada que usar
-      if (check && this.balancePool <= 0) check = this.check = false;
-
-      // si el saldo cubre todo el total, el medio de pago y su comprobante sobran
-      if (check && this.remaining === 0) {
+      // si el saldo cubre todo el total, el medio de pago y sus datos sobran
+      if (this.covered) {
         pay_method = null;
-        voucher = null;
-        voucher2 = null;
+      }
+
+      // solo se envían comprobantes cuando de verdad se paga por transferencia
+      if (pay_method !== "bank") {
+        voucher = voucher2 = bank = date = voucher_number = voucher_number2 = null;
       }
 
       if (pay_method == "bank") {
@@ -741,6 +757,13 @@ export default {
 
       this.reset();
       this.showSuccessModal = true;
+      await this.refreshBalance();
+    },
+    async refreshBalance() {
+      const { data } = await api.Activation.GET(this.session);
+      if (!data || data.error) return;
+      this.balance = data.balance;
+      this._balance = data._balance;
     },
     isAlreadyActivated(prod) {
       if (!this.isActivationProduct(prod)) return false;

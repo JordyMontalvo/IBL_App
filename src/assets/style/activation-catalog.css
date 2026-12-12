@@ -623,12 +623,42 @@
   background: radial-gradient(circle, #1a73e8 45%, transparent 48%);
 }
 
+/* el saldo es una casilla: se puede combinar con transferencia o efectivo */
+.pay-option .dot.box {
+  border-radius: 4px;
+  position: relative;
+}
+
+.pay-option.active .dot.box {
+  background: #1a73e8;
+}
+
+.pay-option.active .dot.box::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
 .pay-hint,
 .error-message {
   display: block;
   color: #c0392b;
   font-size: 12px;
   margin: 4px 0 8px;
+}
+
+.pay-hint {
+  color: #9a5b00;
+  background: #fff4e5;
+  border: 1px solid #e8b36b;
+  border-radius: 8px;
+  padding: 8px 10px;
 }
 
 .success-message {
